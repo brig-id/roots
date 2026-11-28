@@ -19,3 +19,26 @@ jobs:
       - uses: helpers4/action/conventional-commits@6fddd178620e7325d446a246c38a44f979569fc4 # main @ 2026-07-29
         with:
           pr-comment: "none"
+
+  # -- The one check the protection of main asks for ------------------------
+
+  required:
+    # The ruleset of `main` requires a check of this name, and only this one:
+    # it is green when every job above is (a job that did not have to run
+    # counts), so that adding a job here never means editing the ruleset.
+    name: Required checks passed
+    if: always()
+    needs: [check]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Not passed: $failed"
+            exit 1
+          fi
